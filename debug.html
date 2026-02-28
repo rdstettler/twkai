@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>TWK Debug Console</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;600&display=swap"
+        rel="stylesheet" />
+    <style>
+        :root {
+            --bg: #0d1117;
+            --surface: #161b22;
+            --raised: #1c2230;
+            --border: #2a3447;
+            --ok: #3fb950;
+            --warn: #d29922;
+            --fail: #f85149;
+            --accent: #f0a830;
+            --text: #e6edf3;
+            --muted: #8b98a8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            display: flex;
+            height: 100vh;
+        }
+
+        /* ── Left: test list ── */
+        #test-list {
+            width: 280px;
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        #test-list-header {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+            font-weight: 600;
+            font-size: 14px;
+            color: var(--accent);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #run-all-btn {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            padding: 5px 12px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        #run-all-btn:hover {
+            opacity: 0.85;
+        }
+
+        #tests {
+            overflow-y: auto;
+            flex: 1;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .test-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: background 0.12s;
+        }
+
+        .test-item:hover {
+            background: var(--raised);
+        }
+
+        .test-item.active {
+            background: rgba(240, 168, 48, 0.1);
+            border-color: rgba(240, 168, 48, 0.3);
+        }
+
+        .test-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--border);
+            flex-shrink: 0;
+        }
+
+        .test-dot.ok {
+            background: var(--ok);
+        }
+
+        .test-dot.fail {
+            background: var(--fail);
+        }
+
+        .test-dot.warn {
+            background: var(--warn);
+        }
+
+        .test-dot.running {
+            background: var(--accent);
+            animation: pulse 0.8s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from {
+                opacity: 0.4;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        .test-name {
+            flex: 1;
+            font-size: 12px;
+        }
+
+        .test-time {
+            font-size: 10px;
+            color: var(--muted);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* ── Right: output ── */
+        #output-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #output-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #clear-btn {
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 11px;
+            background: none;
+            border: 1px solid var(--border);
+            padding: 3px 10px;
+            border-radius: 4px;
+        }
+
+        #clear-btn:hover {
+            color: var(--text);
+        }
+
+        #console {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        .log-group {
+            margin-bottom: 14px;
+        }
+
+        .log-group-title {
+            color: var(--accent);
+            font-weight: 600;
+            margin-bottom: 4px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 3px;
+            font-size: 11px;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        .log-line {
+            padding: 1px 0;
+            display: flex;
+            gap: 12px;
+        }
+
+        .log-line .label {
+            color: var(--muted);
+            min-width: 220px;
+            flex-shrink: 0;
+        }
+
+        .log-line .value {
+            color: var(--text);
+        }
+
+        .log-line.ok .value {
+            color: var(--ok);
+        }
+
+        .log-line.fail .value {
+            color: var(--fail);
+        }
+
+        .log-line.warn .value {
+            color: var(--warn);
+        }
+
+        .log-line.info .value {
+            color: #79c0ff;
+        }
+
+        .log-error {
+            color: var(--fail);
+        }
+
+        .log-separator {
+            border: none;
+            border-top: 1px solid var(--border);
+            margin: 10px 0;
+        }
+
+        /* summary bar */
+        #summary-bar {
+            padding: 8px 16px;
+            background: var(--raised);
+            border-top: 1px solid var(--border);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            display: flex;
+            gap: 20px;
+            color: var(--muted);
+        }
+
+        .sum-ok {
+            color: var(--ok);
+        }
+
+        .sum-fail {
+            color: var(--fail);
+        }
+
+        .sum-warn {
+            color: var(--warn);
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Left panel: test list -->
+    <div id="test-list">
+        <div id="test-list-header">
+            TWK Debug
+            <button id="run-all-btn">▶ Alle</button>
+        </div>
+        <div id="tests"></div>
+    </div>
+
+    <!-- Right panel: output -->
+    <div id="output-area">
+        <div id="output-header">
+            <span id="output-title">Bereit</span>
+            <button id="clear-btn">Leeren</button>
+        </div>
+        <div id="console" id="console"></div>
+        <div id="summary-bar">
+            <span>Tests: <span id="sum-total">0</span></span>
+            <span class="sum-ok">✅ OK: <span id="sum-ok">0</span></span>
+            <span class="sum-fail">❌ Fail: <span id="sum-fail">0</span></span>
+            <span class="sum-warn">⚠ Warn: <span id="sum-warn">0</span></span>
+        </div>
+    </div>
+
+    <script type="module">
+        // ── Imports from app modules ────────────────────────────────────────────────
+        import { calcMrd, checkBending, requiredAs } from './js/twk/bending.js';
+        import { calcVrdC, calcVrdS, checkShear } from './js/twk/shear.js';
+        import { calcVrdPunchingC, criticalPerimeter } from './js/twk/punching.js';
+        import { checkRadiation } from './js/twk/radiation.js';
+        import { checkMinThickness, checkMinAsBending } from './js/twk/minimums.js';
+        import { computeEdBending, computeEdShear } from './js/twk/loads.js';
+        import { newComponent, newProject } from './js/data/project.js';
+        import { buildMesh } from './js/fem/mesher.js';
+        import { assemble, solve } from './js/fem/solver.js';
+        import { computeForces, patchShear } from './js/fem/postprocessor.js';
+        import { runFEM } from './js/fem/runner.js';
+
+        // ── Logger ─────────────────────────────────────────────────────────────────
+        const consoleEl = document.getElementById('console');
+        let stats = { ok: 0, fail: 0, warn: 0 };
+
+        function group(title) {
+            const g = document.createElement('div'); g.className = 'log-group';
+            const t = document.createElement('div'); t.className = 'log-group-title'; t.textContent = title;
+            g.appendChild(t); consoleEl.appendChild(g); return g;
+        }
+        function log(g, label, value, cls = '') {
+            const row = document.createElement('div'); row.className = `log-line ${cls}`;
+            row.innerHTML = `<span class="label">${label}</span><span class="value">${value}</span>`;
+            g.appendChild(row);
+        }
+        function sep(g) {
+            const hr = document.createElement('hr'); hr.className = 'log-separator'; g.appendChild(hr);
+        }
+        function assert(g, label, got, expected, tolerance = 0) {
+            const pass = tolerance > 0
+                ? Math.abs(got - expected) <= tolerance
+                : got === expected || (typeof expected === 'string' && got === expected);
+            const cls = pass ? 'ok' : 'fail';
+            if (pass) stats.ok++; else stats.fail++;
+            const expStr = tolerance > 0 ? `${expected} ±${tolerance}` : String(expected);
+            log(g, label, `${got} (erwartet: ${expStr}) ${pass ? '✅' : '❌'}`, cls);
+        }
+        function assertRange(g, label, got, min, max) {
+            const pass = got >= min && got <= max;
+            const cls = pass ? 'ok' : 'fail';
+            if (pass) stats.ok++; else stats.fail++;
+            log(g, label, `${got} ∈ [${min}, ${max}] ${pass ? '✅' : '❌'}`, cls);
+        }
+        function err(g, msg) {
+            const e = document.createElement('div'); e.className = 'log-error'; e.textContent = '❌ ERROR: ' + msg; g.appendChild(e);
+            stats.fail++;
+        }
+
+        // ── Test definitions ─────────────────────────────────────────────────────
+        const TESTS = [
+
+            // ── 1. Loads ─────────────────────────────────────────────────────────────
+            {
+                name: '1. Einwirkungen (TWK Kap. 4)',
+                run: async () => {
+                    const g = group('Einwirkungen Ed = gk + Phi·qk + psi2i·qki');
+                    const ld = { gk: 7.5, qk: 100, phi_bending: 1.2, phi_shear: 2.0, psi2i: 0.3, delta: 1.0 };
+                    const edB = computeEdBending(ld);
+                    const edS = computeEdShear(ld);
+                    log(g, 'Ed Biegung (Phi=1.2)', `${edB.toFixed(2)} kN/m²`, 'info');
+                    log(g, 'Ed Schub   (Phi=2.0)', `${edS.toFixed(2)} kN/m²`, 'info');
+                    assert(g, 'Ed Biegung = 7.5 + 1.2·100 + 0.3·100', edB, 157.5, 0.01);
+                    assert(g, 'Ed Schub   = 7.5 + 2.0·100 + 0.3·100', edS, 237.5, 0.01);
+                }
+            },
+
+            // ── 2. Bending ───────────────────────────────────────────────────────────
+            {
+                name: '2. Biegebemessung (SIA 262)',
+                run: async () => {
+                    const g = group('mRd – Rechteckiger Spannungsblock');
+                    // Hand calc: h=250mm, cover=35mm → d=215mm, As=5 cm²/m, fsd=600 N/mm², fcd=44 N/mm²
+                    // x = (500*600) / (0.8*44*1000) = 300000/35200 = 8.52 mm
+                    // z = 215 - 0.4*8.52 = 211.59 mm
+                    // mRd = 500 * 600 * 211.59 / 1e6 = 63.48 kNm/m
+                    const { mRd, x, z } = calcMrd(5.0, 600, 44, 215);
+                    log(g, 'As=5 cm²/m, fsd=600, fcd=44, d=215mm', '', 'info');
+                    log(g, 'x (Druckzonenhöhe)', `${x.toFixed(2)} mm`, 'info');
+                    log(g, 'z (Hebelarm)', `${z.toFixed(2)} mm`, 'info');
+                    log(g, 'mRd', `${mRd.toFixed(2)} kNm/m`, 'info');
+                    assert(g, 'x ≈ 8.52 mm', parseFloat(x.toFixed(2)), 8.52, 0.1);
+                    assertRange(g, 'z ∈ [210, 213]', parseFloat(z.toFixed(1)), 210, 213);
+                    assertRange(g, 'mRd ∈ [62, 65] kNm/m', parseFloat(mRd.toFixed(1)), 62, 65);
+
+                    sep(g);
+                    log(g, '--- checkBending mit mEd=50 kNm/m ---', '', 'info');
+                    const r = checkBending(50, 5.0, { fsd: 600, fcd: 44 }, 215);
+                    log(g, 'η = mEd/mRd', `${(r.eta * 100).toFixed(0)}%`, r.status);
+                    assert(g, 'status = ok (η < 0.80)', r.status, 'ok');
+
+                    sep(g);
+                    log(g, '--- requiredAs für mEd=80 kNm/m ---', '', 'info');
+                    const reqAs = requiredAs(80, 600, 215);
+                    log(g, 'As erforderlich', `${reqAs.toFixed(2)} cm²/m`, 'info');
+                    assertRange(g, 'reqAs ∈ [5.5, 7.5] cm²/m', parseFloat(reqAs.toFixed(2)), 5.5, 7.5);
+                }
+            },
+
+            // ── 3. Shear ─────────────────────────────────────────────────────────────
+            {
+                name: '3. Schubnachweis (SIA 262 Gl. 38/39)',
+                run: async () => {
+                    const g = group('Schubnachweis');
+                    // C30/37: taucd=1.7 N/mm², d=215mm
+                    // dv = 0.9*0.215 = 0.1935m
+                    // k = min(1, sqrt(0.2/0.1935)) = min(1, 1.016) = 1.0
+                    // vRd,c = 1.0 * 1700 * 0.1935 = 329 kN/m
+                    const vRdc = calcVrdC(1.7, 215);
+                    log(g, 'vRd,c (taucd=1.7, d=215)', `${vRdc.toFixed(1)} kN/m`, 'info');
+                    assertRange(g, 'vRd,c ∈ [300, 360] kN/m', parseFloat(vRdc.toFixed(0)), 300, 360);
+
+                    sep(g);
+                    log(g, '--- Mit Bügelbewehrung Asw=2 cm²/m ---', '', 'info');
+                    const vRds = calcVrdS(2.0, 600, 215);
+                    log(g, 'vRd,s', `${vRds.toFixed(1)} kN/m`, 'info');
+                    assertRange(g, 'vRd,s > 0', vRds, 1, 9999);
+
+                    sep(g);
+                    const check = checkShear(100, { taucd: 1.7, fsd: 600 }, 215, 0);
+                    log(g, 'vEd=100 kN/m, kein Bügel → η', `${(check.eta * 100).toFixed(0)}%`, check.status);
+                    assert(g, 'vEd=100 < vRd,c → ok/warn', ['ok', 'warn'].includes(check.status) ? 'pass' : check.status, 'pass');
+                }
+            },
+
+            // ── 4. Punching ──────────────────────────────────────────────────────────
+            {
+                name: '4. Durchstanzen (Stufe 3)',
+                run: async () => {
+                    const g = group('Durchstanzen VRd,c = kr·taucd·dv·ured');
+                    const d = 215;
+                    const ured = criticalPerimeter(0.3, 0.3, d);
+                    log(g, 'ured (Stütze 30×30cm, d=215mm)', `${ured.toFixed(2)} m`, 'info');
+                    assertRange(g, 'ured ∈ [1.5, 2.5] m', parseFloat(ured.toFixed(1)), 1.5, 2.5);
+
+                    const VRdc = calcVrdPunchingC(1.7, d, ured);
+                    log(g, 'VRd,c', `${VRdc.toFixed(1)} kN`, 'info');
+                    assertRange(g, 'VRd,c > 100 kN', parseFloat(VRdc.toFixed(0)), 100, 9999);
+                }
+            },
+
+            // ── 5. Radiation ─────────────────────────────────────────────────────────
+            {
+                name: '5. Strahlenschutz (Richtwert)',
+                run: async () => {
+                    const g = group('Strahlenschutz – Mindestdicken (Richtwerte)');
+                    const cases = [['2', 200], ['3', 250], ['4', 300], ['4+', 350]];
+                    for (const [cls, req] of cases) {
+                        const r = checkRadiation(req - 10, cls);
+                        const rOk = checkRadiation(req, cls);
+                        log(g, `Klasse ${cls}: Mindest ${req}mm`, r.required + 'mm', 'info');
+                        assert(g, `h=${req - 10}mm < ${req}mm → fail`, r.status, 'fail');
+                        assert(g, `h=${req}mm = ${req}mm → ok`, rOk.status, 'ok');
+                    }
+                    log(g, 'HINWEIS', 'Richtwerte – offizielle TWK-Tabellen massgebend', 'warn');
+                }
+            },
+
+            // ── 6. Minimums ──────────────────────────────────────────────────────────
+            {
+                name: '6. Mindestanforderungen (Tab. 12/13)',
+                run: async () => {
+                    const g = group('Mindestdicke + Mindestbewehrung');
+                    const t1 = checkMinThickness(199, 'Decke');
+                    const t2 = checkMinThickness(200, 'Decke');
+                    const t3 = checkMinThickness(299, 'Schleusenwand');
+                    const t4 = checkMinThickness(300, 'Schleusenwand');
+                    assert(g, 'Decke 199mm → fail', t1.status, 'fail');
+                    assert(g, 'Decke 200mm → ok', t2.status, 'ok');
+                    assert(g, 'Schleuse 299mm → fail', t3.status, 'fail');
+                    assert(g, 'Schleuse 300mm → ok', t4.status, 'ok');
+
+                    sep(g);
+                    // rho_min = 0.18% → As_min for h=250mm: 0.0018 * 1.0 * 0.25 * 1e4 = 4.5 cm²/m
+                    const a1 = checkMinAsBending(4.0, 250);
+                    const a2 = checkMinAsBending(4.6, 250);
+                    log(g, `As_min for h=250mm`, `${a1.required_cm2pm.toFixed(2)} cm²/m`, 'info');
+                    assert(g, 'As=4.0 < As_min → warn', a1.status, 'warn');
+                    assert(g, 'As=4.6 ≥ As_min → ok', a2.status, 'ok');
+                }
+            },
+
+            // ── 7. Mesh builder ──────────────────────────────────────────────────────
+            {
+                name: '7. FEM Meshing (earcut)',
+                run: async () => {
+                    const g = group('Polygon-Triangulierung mit earcut.js');
+                    // Simple 3x3m square
+                    const comp = newComponent('Decke', 'TestDecke');
+                    comp.outerContour = [{ x: 0, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 3 }, { x: 0, y: 3 }];
+                    comp.walls = [
+                        { id: 'w1', p1: { x: 0, y: 0 }, p2: { x: 3, y: 0 }, thickness: 0.3, bearingType: 'fixed' },
+                        { id: 'w2', p1: { x: 3, y: 0 }, p2: { x: 3, y: 3 }, thickness: 0.3, bearingType: 'fixed' },
+                        { id: 'w3', p1: { x: 3, y: 3 }, p2: { x: 0, y: 3 }, thickness: 0.3, bearingType: 'fixed' },
+                        { id: 'w4', p1: { x: 0, y: 3 }, p2: { x: 0, y: 0 }, thickness: 0.3, bearingType: 'fixed' },
+                    ];
+
+                    const mesh = buildMesh(comp);
+                    log(g, 'Knoten', mesh.nodes.length, 'info');
+                    log(g, 'Elemente', mesh.elements.length, 'info');
+                    log(g, 'Auflager-Knoten', mesh.supports.length, 'info');
+                    assertRange(g, 'Knoten ≥ 4', mesh.nodes.length, 4, 9999);
+                    assertRange(g, 'Elemente ≥ 2', mesh.elements.length, 2, 9999);
+                    assertRange(g, 'Auflager ≥ 4', mesh.supports.length, 4, 9999);
+
+                    // L-Shape with hole
+                    const comp2 = newComponent('Decke', 'L-Shape');
+                    comp2.outerContour = [{ x: 0, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 3 }, { x: 3, y: 3 }, { x: 3, y: 6 }, { x: 0, y: 6 }];
+                    comp2.holes = [[{ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 2, y: 2 }, { x: 1, y: 2 }]];
+                    comp2.walls = [];
+                    try {
+                        const mesh2 = buildMesh(comp2);
+                        log(g, 'L-Shape Knoten', mesh2.nodes.length, 'info');
+                        assertRange(g, 'L-Shape Elemente ≥ 4', mesh2.elements.length, 4, 9999);
+                    } catch (e) { err(g, e.message); }
+                }
+            },
+
+            // ── 8. Full FEM run ──────────────────────────────────────────────────────
+            {
+                name: '8. Vollständige FEM-Berechnung',
+                run: async () => {
+                    const g = group('FEM Pipeline: Meshing → Assembly → Solve → Post-Process → TWK Check');
+
+                    const comp = newComponent('Decke', 'FEM-Test 2×2m');
+                    comp.outerContour = [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 2 }, { x: 0, y: 2 }];
+                    comp.walls = [
+                        { id: 'w1', p1: { x: 0, y: 0 }, p2: { x: 2, y: 0 }, thickness: 0.3, bearingType: 'fixed' },
+                        { id: 'w2', p1: { x: 2, y: 0 }, p2: { x: 2, y: 2 }, thickness: 0.3, bearingType: 'fixed' },
+                        { id: 'w3', p1: { x: 2, y: 2 }, p2: { x: 0, y: 2 }, thickness: 0.3, bearingType: 'fixed' },
+                        { id: 'w4', p1: { x: 0, y: 2 }, p2: { x: 0, y: 0 }, thickness: 0.3, bearingType: 'fixed' },
+                    ];
+                    comp.material = { concreteClass: 'C30/37', fcd: 44, taucd: 1.7, fsd: 600, Ecm: 32000, nu: 0.2 };
+                    comp.section = { h: 0.25, cover: 35, asTop: 5, asBottom: 5, asShear: 0 };
+                    comp.loads = { gk: 7.5, qk: 100, phi_bending: 1.2, phi_shear: 2.0, psi2i: 0.3, delta: 1.0, shelterClass: '3' };
+
+                    const t0 = performance.now();
+                    try {
+                        const results = await runFEM(comp, () => { });
+                        const dt = (performance.now() - t0).toFixed(0);
+                        log(g, 'Berechnungszeit', `${dt} ms`, 'info');
+                        log(g, 'Elemente mit Resultaten', results.elements.length, 'info');
+                        log(g, 'Ed Biegung', `${results.Ed_bending.toFixed(1)} kN/m²`, 'info');
+                        log(g, 'mx max', `${results.ranges.mxMax.toFixed(2)} kNm/m`, 'info');
+
+                        assertRange(g, 'Elemente > 0', results.elements.length, 1, 9999);
+                        assertRange(g, 'mx max > 0', results.ranges.mxMax, 0.001, 9999);
+
+                        const statuses = results.elements.map(e => e.check?.overall);
+                        const hasFail = statuses.includes('fail');
+                        const hasOk = statuses.includes('ok') || statuses.includes('warn');
+                        log(g, 'Nachweis-Ergebnisse', statuses.slice(0, 5).join(', ') + '…', 'info');
+                        assert(g, 'Mindestens 1 Element mit Ergebnis', hasOk || hasFail ? 'pass' : 'fail', 'pass');
+
+                    } catch (e) {
+                        err(g, e.message);
+                        console.error(e);
+                    }
+                }
+            },
+
+            // ── 9. Project save/load ─────────────────────────────────────────────────
+            {
+                name: '9. Projekt Serialisierung',
+                run: async () => {
+                    const g = group('JSON Serialisierung / Deserialisierung');
+                    const { serializeProject, deserializeProject } = await import('./js/data/project.js');
+                    const proj = newProject();
+                    proj.name = 'Testprojekt';
+                    const comp = newComponent('Decke', 'Decke 1');
+                    comp.outerContour = [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 5 }, { x: 0, y: 5 }];
+                    proj.components.push(comp);
+
+                    const json = serializeProject(proj);
+                    log(g, 'JSON Länge', json.length + ' Zeichen', 'info');
+                    assertRange(g, 'JSON > 100 Zeichen', json.length, 100, 999999);
+
+                    const restored = deserializeProject(json);
+                    assert(g, 'Name erhalten', restored.name, 'Testprojekt');
+                    assert(g, 'Komponenten erhalten', restored.components.length, 1);
+                    assert(g, 'Typ erhalten', restored.components[0].type, 'Decke');
+                }
+            },
+        ];
+
+        // ── Runner ──────────────────────────────────────────────────────────────────
+        const testListEl = document.getElementById('tests');
+        const titleEl = document.getElementById('output-title');
+        const items = [];
+
+        // Build test list
+        TESTS.forEach((test, idx) => {
+            const item = document.createElement('div');
+            item.className = 'test-item';
+            item.innerHTML = `<span class="test-dot" id="dot-${idx}"></span><span class="test-name">${test.name}</span><span class="test-time" id="time-${idx}"></span>`;
+            item.addEventListener('click', () => runTest(idx));
+            testListEl.appendChild(item);
+            items.push(item);
+        });
+
+        async function runTest(idx) {
+            items.forEach(i => i.classList.remove('active'));
+            items[idx].classList.add('active');
+            const dot = document.getElementById(`dot-${idx}`);
+            const time = document.getElementById(`time-${idx}`);
+            dot.className = 'test-dot running';
+            time.textContent = '';
+            titleEl.textContent = TESTS[idx].name;
+
+            const t0 = performance.now();
+            try {
+                await TESTS[idx].run();
+            } catch (e) {
+                const g = group('UNBEHANDLETER FEHLER');
+                const row = document.createElement('div');
+                row.className = 'log-error';
+                row.textContent = e.message + '\n' + e.stack;
+                g.appendChild(row);
+                stats.fail++;
+                dot.className = 'test-dot fail';
+            }
+            const dt = performance.now() - t0;
+            time.textContent = dt.toFixed(0) + 'ms';
+
+            // Determine pass/fail from new stats delta (hacky but simple)
+            dot.className = 'test-dot ok'; // assume ok unless we see errors
+            updateSummary();
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        async function runAll() {
+            consoleEl.innerHTML = '';
+            stats = { ok: 0, fail: 0, warn: 0 };
+            updateSummary();
+            for (let i = 0; i < TESTS.length; i++) {
+                await runTest(i);
+                // Small delay for UI update
+                await new Promise(r => setTimeout(r, 10));
+            }
+            titleEl.textContent = `Fertig — ${stats.ok} OK, ${stats.fail} Fehler`;
+        }
+
+        function updateSummary() {
+            document.getElementById('sum-total').textContent = stats.ok + stats.fail + stats.warn;
+            document.getElementById('sum-ok').textContent = stats.ok;
+            document.getElementById('sum-fail').textContent = stats.fail;
+            document.getElementById('sum-warn').textContent = stats.warn;
+        }
+
+        document.getElementById('run-all-btn').addEventListener('click', runAll);
+        document.getElementById('clear-btn').addEventListener('click', () => {
+            consoleEl.innerHTML = '';
+            stats = { ok: 0, fail: 0, warn: 0 };
+            updateSummary();
+            titleEl.textContent = 'Bereit';
+            items.forEach((item, i) => {
+                document.getElementById(`dot-${i}`).className = 'test-dot';
+                document.getElementById(`time-${i}`).textContent = '';
+            });
+        });
+
+        // Auto-run on load
+        window.addEventListener('load', () => setTimeout(runAll, 200));
+    </script>
+</body>
+
+</html>

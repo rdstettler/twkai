@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TWK 2017 – Schutzbau Bemessung</title>
+    <meta name="description"
+        content="Statische Bemessungs-Software für polygonale Schutzbau-Grundrisse nach TWK 2017. FEM-Solver, automatische Nachweise nach SIA 262." />
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet" />
+
+    <!-- Konva.js – Canvas 2D library -->
+    <script src="https://unpkg.com/konva@9/konva.min.js"></script>
+
+    <!-- earcut.js – polygon triangulation -->
+    <script src="https://unpkg.com/earcut@2/dist/earcut.min.js"></script>
+
+    <!-- jsPDF + html2canvas – PDF export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <link rel="stylesheet" href="css/styles.css" />
+</head>
+
+<body>
+    <div id="app">
+
+        <!-- ── Header ─────────────────────────────────────────────── -->
+        <header id="app-header">
+            <div class="header-brand">
+                <svg class="brand-icon" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="2" y="18" width="28" height="12" rx="2" fill="var(--accent)" />
+                    <rect x="6" y="8" width="20" height="12" rx="2" fill="var(--accent-light)" />
+                    <rect x="10" y="2" width="12" height="8" rx="2" fill="var(--accent-faint)" />
+                    <line x1="16" y1="2" x2="16" y2="30" stroke="var(--bg-base)" stroke-width="1.5" />
+                </svg>
+                <span class="brand-title">TWK 2017</span>
+                <span class="brand-subtitle">Schutzbau Bemessung</span>
+            </div>
+
+            <nav class="header-tabs" id="main-tabs">
+                <button class="tab-btn active" data-tab="editor" id="tab-editor">
+                    <svg viewBox="0 0 20 20">
+                        <path d="M3 17h14M5 5l10 10M5 15l10-10" stroke="currentColor" stroke-width="1.5"
+                            stroke-linecap="round" />
+                    </svg>
+                    Modell
+                </button>
+                <button class="tab-btn" data-tab="results" id="tab-results">
+                    <svg viewBox="0 0 20 20">
+                        <rect x="3" y="3" width="14" height="14" rx="2" stroke="currentColor" stroke-width="1.5"
+                            fill="none" />
+                        <path d="M7 13l3-4 3 2 3-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                    </svg>
+                    Ergebnisse
+                </button>
+                <button class="tab-btn" data-tab="nachweis" id="tab-nachweis">
+                    <svg viewBox="0 0 20 20">
+                        <path d="M9 12l2 2 4-4M4 6h12M4 10h6M4 14h4" stroke="currentColor" stroke-width="1.5"
+                            stroke-linecap="round" />
+                    </svg>
+                    Nachweis
+                </button>
+                <button class="tab-btn" data-tab="bericht" id="tab-bericht">
+                    <svg viewBox="0 0 20 20">
+                        <path d="M5 3h10a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2zm2 4h6M7 11h6M7 14h4"
+                            stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none" />
+                    </svg>
+                    Bericht
+                </button>
+            </nav>
+
+            <div class="header-actions">
+                <button id="btn-new-project" class="btn-icon" title="Neues Projekt">
+                    <svg viewBox="0 0 20 20">
+                        <path d="M10 5v10M5 10h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                    </svg>
+                </button>
+                <button id="btn-load-project" class="btn-icon" title="Projekt laden">
+                    <svg viewBox="0 0 20 20">
+                        <path d="M3 10v6a2 2 0 002 2h10a2 2 0 002-2v-6M10 3v10M7 6l3-3 3 3" stroke="currentColor"
+                            stroke-width="1.5" stroke-linecap="round" fill="none" />
+                    </svg>
+                </button>
+                <button id="btn-save-project" class="btn-icon" title="Projekt speichern">
+                    <svg viewBox="0 0 20 20">
+                        <path d="M17 10v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5M10 14V3M7 6l3-3 3 3" stroke="currentColor"
+                            stroke-width="1.5" stroke-linecap="round" fill="none" />
+                    </svg>
+                </button>
+                <input type="file" id="file-input" accept=".json" style="display:none" />
+            </div>
+        </header>
+
+        <!-- ── Main Layout ─────────────────────────────────────────── -->
+        <div id="main-layout">
+
+            <!-- Sidebar -->
+            <aside id="sidebar">
+                <div id="sidebar-content">
+                    <!-- Component List -->
+                    <section class="sidebar-section">
+                        <div class="sidebar-section-header">
+                            <span>Bauteile</span>
+                            <button id="btn-add-component" class="btn-tiny" title="Bauteil hinzufügen">+</button>
+                        </div>
+                        <div id="component-list" class="component-list"></div>
+                    </section>
+
+                    <!-- Properties Panel -->
+                    <section class="sidebar-section" id="properties-section" style="display:none">
+                        <div class="sidebar-section-header">
+                            <span id="properties-title">Eigenschaften</span>
+                        </div>
+                        <div id="properties-panel"></div>
+                    </section>
+
+                    <!-- FEM Run -->
+                    <section class="sidebar-section" id="fem-section">
+                        <button id="btn-run-fem" class="btn-primary btn-full">
+                            <svg viewBox="0 0 20 20">
+                                <polygon points="5,3 17,10 5,17" fill="currentColor" />
+                            </svg>
+                            FEM berechnen
+                        </button>
+                        <div id="fem-progress-container" style="display:none">
+                            <div id="fem-progress-bar">
+                                <div id="fem-progress-fill"></div>
+                            </div>
+                            <div id="fem-progress-label" class="caption">Berechnung läuft…</div>
+                        </div>
+                        <div id="fem-status" class="fem-status-idle caption">Kein Modell berechnet</div>
+                    </section>
+
+                    <!-- Results Layer Toggle (only on results tab) -->
+                    <section class="sidebar-section" id="results-layer-section" style="display:none">
+                        <div class="sidebar-section-header"><span>Ergebnis-Layer</span></div>
+                        <div class="layer-toggles">
+                            <label class="toggle-label"><input type="radio" name="result-layer" value="decke-util"
+                                    checked /> Decke Ausnutzung</label>
+                            <label class="toggle-label"><input type="radio" name="result-layer" value="decke-mx" />
+                                Decke mx</label>
+                            <label class="toggle-label"><input type="radio" name="result-layer" value="decke-my" />
+                                Decke my</label>
+                            <label class="toggle-label"><input type="radio" name="result-layer" value="decke-v" /> Decke
+                                Schub</label>
+                            <label class="toggle-label"><input type="radio" name="result-layer" value="fund-util" />
+                                Fundament Ausnutzung</label>
+                            <label class="toggle-label"><input type="radio" name="result-layer" value="fund-mx" />
+                                Fundament mx</label>
+                        </div>
+                    </section>
+                </div>
+            </aside>
+
+            <!-- Canvas Area -->
+            <main id="canvas-area">
+                <!-- Toolbar above canvas -->
+                <div id="toolbar" class="toolbar">
+                    <div class="toolbar-group" id="editor-toolbar">
+                        <button class="tool-btn active" data-tool="select" id="tool-select" title="Auswählen (V)">
+                            <svg viewBox="0 0 20 20">
+                                <path d="M5 3l11 7-6 2-2 6z" stroke="currentColor" stroke-width="1.5"
+                                    stroke-linejoin="round" fill="none" />
+                            </svg>
+                        </button>
+                        <button class="tool-btn" data-tool="draw-outer" id="tool-draw-outer"
+                            title="Äussere Kontur zeichnen (O)">
+                            <svg viewBox="0 0 20 20">
+                                <polygon points="10,3 17,7 17,13 10,17 3,13 3,7" stroke="currentColor"
+                                    stroke-width="1.5" fill="none" />
+                            </svg>
+                        </button>
+                        <button class="tool-btn" data-tool="draw-hole" id="tool-draw-hole"
+                            title="Loch / Schikane zeichnen (H)">
+                            <svg viewBox="0 0 20 20">
+                                <polygon points="10,3 17,7 17,13 10,17 3,13 3,7" stroke="currentColor"
+                                    stroke-width="1.5" fill="none" />
+                                <circle cx="10" cy="10" r="3" stroke="currentColor" stroke-width="1.5" fill="none" />
+                            </svg>
+                        </button>
+                        <div class="toolbar-separator"></div>
+                        <button class="tool-btn" data-tool="delete" id="tool-delete" title="Element löschen (Del)">
+                            <svg viewBox="0 0 20 20">
+                                <path d="M6 7h8M9 7V5h2v2M7 7l1 10h4l1-10" stroke="currentColor" stroke-width="1.5"
+                                    stroke-linecap="round" fill="none" />
+                            </svg>
+                        </button>
+                        <div class="toolbar-separator"></div>
+                        <!-- Finish drawing button – only visible while drawing polygon -->
+                        <button id="btn-finish-drawing" class="btn-primary"
+                            style="display:none;align-items:center;gap:5px;padding:5px 12px;font-size:12px;font-weight:600"
+                            title="Polygon schliessen (Enter / Doppelklick / Rechtsklick)">
+                            <svg viewBox="0 0 16 16" width="14" height="14">
+                                <path d="M2 8l4 4 8-7" stroke="currentColor" stroke-width="2.5" fill="none"
+                                    stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            Fertig
+                        </button>
+                    </div>
+
+                    <div class="toolbar-group toolbar-right">
+                        <span class="caption" id="coord-display">x: 0.00 m y: 0.00 m</span>
+                        <button class="tool-btn" id="btn-zoom-fit" title="Ansicht anpassen">
+                            <svg viewBox="0 0 20 20">
+                                <path d="M3 8V3h5M17 8V3h-5M3 12v5h5M17 12v5h-5" stroke="currentColor"
+                                    stroke-width="1.5" stroke-linecap="round" fill="none" />
+                            </svg>
+                        </button>
+                        <label class="toggle-label">
+                            <input type="checkbox" id="chk-snap" checked /> Raster
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Konva Canvas mount -->
+                <div id="konva-container"></div>
+
+                <!-- Inspector popup (click element) -->
+                <div id="element-inspector" class="inspector" style="display:none">
+                    <div class="inspector-header">
+                        <span id="inspector-title">Element</span>
+                        <button id="inspector-close" class="btn-tiny">✕</button>
+                    </div>
+                    <div id="inspector-body"></div>
+                </div>
+
+                <!-- Results canvas (nachweis tab) overlays -->
+                <div id="nachweis-summary" style="display:none" class="nachweis-summary"></div>
+            </main>
+        </div>
+
+        <!-- Add Component Modal -->
+        <div id="modal-add-component" class="modal-overlay" style="display:none">
+            <div class="modal">
+                <div class="modal-header">
+                    <h2>Bauteil hinzufügen</h2>
+                    <button class="btn-tiny modal-close" data-modal="modal-add-component">✕</button>
+                </div>
+                <div class="modal-body">
+                    <label class="field-label">Name
+                        <input type="text" id="new-component-name" class="field-input"
+                            placeholder="z.B. Eingang, Hauptraum" />
+                    </label>
+                    <p class="caption" style="margin-top:8px;color:var(--fg-muted)">Ein Raum definiert Decke und
+                        Fundamentplatte gleichzeitig. Kanten = Wände.</p>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn-secondary modal-close" data-modal="modal-add-component">Abbrechen</button>
+                    <button id="btn-confirm-add-component" class="btn-primary">Hinzufügen</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast notifications -->
+        <div id="toast-container"></div>
+
+    </div><!-- #app -->
+
+    <script type="module" src="js/app.js"></script>
+</body>
+
+</html>
